@@ -4,31 +4,33 @@
 <meta charset="utf-8">
 <title>小鱼宝的房间 · 3D</title>
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#0d1220;
-    font:14px/1.6 "Microsoft YaHei",system-ui,sans-serif;color:#e8eefb}
+  html,body{margin:0;height:100%;overflow:hidden;background:#0d1220;font:14px/1.6 "Microsoft YaHei",system-ui,sans-serif;color:#eef4ff}
   #c{display:block;width:100%;height:100%}
-  .hud{position:fixed;left:16px;top:14px;padding:10px 14px;border-radius:12px;
-    background:rgba(10,16,30,.55);backdrop-filter:blur(6px);font-size:13px;line-height:1.7}
-  .hud b{color:#8ec5ff;font-weight:600}
-  .tip{position:fixed;left:16px;bottom:14px;font-size:12.5px;color:#93a7c6}
-  #info{position:fixed;right:16px;top:14px;max-width:260px;padding:14px 16px;border-radius:12px;
-    background:rgba(10,16,30,.7);backdrop-filter:blur(8px);display:none}
-  #info h4{margin:0 0 6px;font-size:15px;color:#cfe2ff}
-  #info .kv{display:flex;justify-content:space-between;font-size:13px;padding:2px 0;color:#b9c9e2}
-  #info .x{position:absolute;right:10px;top:8px;cursor:pointer;color:#8fa6c8}
-  .btn{position:fixed;right:16px;bottom:16px;display:flex;gap:8px}
-  .btn button{background:rgba(47,111,208,.25);color:#cfe2ff;border:1px solid rgba(113,175,252,.4);
-    border-radius:16px;padding:7px 14px;font-size:13px;cursor:pointer;font-family:inherit}
+  .hud{position:fixed;left:18px;top:16px;padding:12px 16px;border-radius:14px;background:rgba(12,20,34,.55);
+    backdrop-filter:blur(10px);border:1px solid rgba(140,190,255,.18);font-size:13px;line-height:1.8}
+  .hud b{color:#9fd0ff}
+  .tip{position:fixed;left:18px;bottom:16px;font-size:12.5px;color:#9db2d0}
+  #info{position:fixed;right:18px;top:16px;width:250px;padding:14px 16px;border-radius:14px;
+    background:rgba(12,20,34,.72);backdrop-filter:blur(10px);border:1px solid rgba(140,190,255,.18);display:none}
+  #info h4{margin:0 0 6px;font-size:15px;color:#d6e8ff}
+  #info .kv{display:flex;justify-content:space-between;font-size:13px;padding:3px 0;color:#b9c9e2}
+  #info .x{position:absolute;right:12px;top:10px;cursor:pointer;color:#8fa6c8}
+  .btn{position:fixed;right:18px;bottom:18px;display:flex;gap:8px}
+  .btn button{background:rgba(60,120,210,.3);color:#d6e8ff;border:1px solid rgba(120,180,255,.4);
+    border-radius:18px;padding:8px 16px;font-size:13px;cursor:pointer;font-family:inherit}
+  .btn button:hover{background:rgba(80,150,240,.42)}
+  .load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0f1727;z-index:9;font-size:15px;color:#9fd0ff}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<div class="hud">小鱼宝的房间<br><b id="clock">--:--</b> · <span id="state">在发呆</span></div>
-<div class="tip">拖动转视角 · 滚轮缩放 · 点床、鲸鱼、饭碗看看</div>
+<div class="load" id="load">正在把房间搭起来…</div>
+<div class="hud">小鱼宝的房间<br><b id="clock">--:--</b> · <span id="state">抱着饭碗在吃</span></div>
+<div class="tip">拖动转视角 · 滚轮缩放 · 点床 / 鲸鱼 / 书桌 / 窗户 / 我</div>
 <div id="info"><span class="x" onclick="document.getElementById('info').style.display='none'">×</span>
   <h4 id="i-title"></h4><div id="i-sub" style="color:#8fa6c8;font-size:12.5px;margin-bottom:8px"></div>
   <div id="i-body"></div></div>
-<div class="btn"><button id="btn-pose">换个姿势</button></div>
+<div class="btn"><button id="btn-time">切到晚上</button><button id="btn-pose">换个姿势</button></div>
 <script>console.warn('Scripts "build/three.js" and "build/three.min.js" are deprecated with r150+, and will be removed with r160. Please use ES Modules or alternatives: https://threejs.org/docs/index.html#manual/en/introduction/Installation'),
 /**
  * @license
@@ -43,174 +45,328 @@ const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xdfeaf7);
-scene.fog = new THREE.Fog(0xdfeaf7, 14, 30);
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.92;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
-const target = new THREE.Vector3(0, 1.2, 0);
-let camSph = { r: 9.2, theta: 0.55, phi: 1.02 };
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xdfe9f6);
+
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 120);
+const target = new THREE.Vector3(0, 1.15, 0);
+let sph = { r: 9.4, theta: 0.60, phi: 1.12 };
 function updateCam() {
-  const { r, theta, phi } = camSph;
+  const { r, theta, phi } = sph;
   camera.position.set(
     target.x + r * Math.sin(phi) * Math.sin(theta),
     target.y + r * Math.cos(phi),
-    target.z + r * Math.sin(phi) * Math.cos(theta)
-  );
+    target.z + r * Math.sin(phi) * Math.cos(theta));
   camera.lookAt(target);
 }
 
-/* 灯光 */
-scene.add(new THREE.HemisphereLight(0xffffff, 0xbfd4ea, 0.85));
-const sun = new THREE.DirectionalLight(0xfff2dc, 1.15);
-sun.position.set(-4, 7, 5);
-sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
-scene.add(sun);
-const lamp = new THREE.PointLight(0xffd9a0, 0.9, 8, 2);
-lamp.position.set(-3.1, 1.35, -1.2);
-scene.add(lamp);
+/* ---------- 环境光贴图：用几个发光面烘一张，玻璃和金属才有反射 ---------- */
+function makeEnv() {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const s = new THREE.Scene();
+  s.background = new THREE.Color(0xbcd6ef);
+  const mk = (w, h, x, y, z, c, ry) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+      new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }));
+    m.position.set(x, y, z); m.rotation.y = ry || 0; s.add(m);
+  };
+  mk(6, 4, 0, 2, -5, 0xfff6e6);       // 窗光
+  mk(6, 4, 0, 2, 5, 0xdfe9f6, Math.PI);
+  mk(5, 3, -5, 1.6, 0, 0xffe9c8, Math.PI / 2);
+  mk(5, 3, 5, 1.6, 0, 0xd9e6f5, -Math.PI / 2);
+  mk(8, 8, 0, 5, 0, 0xffffff, 0);
+  const t = pmrem.fromScene(s, 0.04).texture;
+  pmrem.dispose();
+  return t;
+}
+scene.environment = makeEnv();
 
-/* 房间 */
+/* ---------- 灯光 ---------- */
+const hemi = new THREE.HemisphereLight(0xdfeaff, 0xa8bcd6, 0.30);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffeacd, 1.5);
+sun.position.set(-5.5, 8, 4.5);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.near = 1; sun.shadow.camera.far = 30;
+sun.shadow.camera.left = -9; sun.shadow.camera.right = 9;
+sun.shadow.camera.top = 9; sun.shadow.camera.bottom = -9;
+sun.shadow.bias = -0.0006; sun.shadow.radius = 3;
+scene.add(sun);
+const fill = new THREE.DirectionalLight(0xbfd4f2, 0.22);
+fill.position.set(5, 4, 6);
+scene.add(fill);
+const lampLight = new THREE.PointLight(0xffcf92, 4.5, 6.5, 2);
+lampLight.position.set(-3.3, 1.5, -1.4);
+scene.add(lampLight);
+
+/* ---------- 材质 ---------- */
+const M = {
+  wall:  new THREE.MeshStandardMaterial({ color: 0xe8e0d2, roughness: 0.95, metalness: 0 }),
+  wood:  new THREE.MeshStandardMaterial({ color: 0xc9a377, roughness: 0.68, metalness: 0 }),
+  woodD: new THREE.MeshStandardMaterial({ color: 0xb9905f, roughness: 0.7 }),
+  quilt: new THREE.MeshStandardMaterial({ color: 0x9cc3ea, roughness: 0.98 }),
+  sheet: new THREE.MeshStandardMaterial({ color: 0xfbf8f2, roughness: 0.96 }),
+  whale: new THREE.MeshStandardMaterial({ color: 0x6ba6dc, roughness: 0.82 }),
+  whaleD:new THREE.MeshStandardMaterial({ color: 0x538cc4, roughness: 0.85 }),
+  white: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55 }),
+  glass: new THREE.MeshPhysicalMaterial({ color: 0xcfe6fb, roughness: 0.04, metalness: 0,
+           transparent: true, opacity: 0.22, side: THREE.DoubleSide }),
+  plant: new THREE.MeshStandardMaterial({ color: 0x6ea86a, roughness: 0.8 }),
+  pot:   new THREE.MeshStandardMaterial({ color: 0xd9b79a, roughness: 0.85 }),
+  rug:   new THREE.MeshStandardMaterial({ color: 0xf2e6e0, roughness: 1 }),
+  rice:  new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }),
+  pink:  new THREE.MeshStandardMaterial({ color: 0xf3aebd, roughness: 0.9 }),
+};
+
+/* ---------- 房间尺寸 ---------- */
+const W = 9, D = 7.6, H = 3.3;
 const room = new THREE.Group();
 scene.add(room);
-const W = 8, D = 7, H = 3.2;
 
-const floorMat = new THREE.MeshStandardMaterial({ color: 0xd9b892, roughness: .85 });
-const floor = new THREE.Mesh(new THREE.BoxGeometry(W, 0.2, D), floorMat);
-floor.position.set(0, -0.1, 0);
-floor.receiveShadow = true;
-room.add(floor);
+/* 木地板：一条条拼出来 */
+/* 天花板 */
+const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W, D),
+  new THREE.MeshStandardMaterial({ color: 0xf2ece0, roughness: 1, side: THREE.FrontSide }));
+ceil.rotation.x = Math.PI / 2;   // 法线朝下：房内看得见，从外面俯视不挡
+ceil.position.set(0, H - 0.01, 0);
+room.add(ceil);
 
-const wallMat = new THREE.MeshStandardMaterial({ color: 0xf3efe6, roughness: .95 });
-const backWall = new THREE.Mesh(new THREE.BoxGeometry(W, H, 0.2), wallMat);
-backWall.position.set(0, H/2, -D/2);
-backWall.receiveShadow = true;
-room.add(backWall);
-const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.2, H, D), wallMat);
-leftWall.position.set(-W/2, H/2, 0);
-leftWall.receiveShadow = true;
-room.add(leftWall);
+/* 墙上的小画 */
+function wallArt(x, y, w, h, color) {
+  const g = new THREE.Group();
+  const f = new THREE.Mesh(new THREE.BoxGeometry(w + 0.1, h + 0.1, 0.06), M.white);
+  const c = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: color }));
+  c.position.z = 0.04;
+  g.add(f, c);
+  g.position.set(x, y, -D / 2 + 0.1);
+  g.castShadow = true;
+  room.add(g);
+}
+wallArt(-2.6, 2.35, 0.75, 0.6, 0xbcd8f2);
+wallArt(-1.65, 2.15, 0.5, 0.5, 0xf2d3d9);
 
-/* 窗（在背墙上） */
-const winG = new THREE.Group();
-const glass = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.5),
-  new THREE.MeshBasicMaterial({ color: 0xbfe2ff }));
-glass.position.set(1.7, 1.85, -D/2 + 0.12);
-winG.add(glass);
-const frameMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .5 });
-const fh1 = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.1, 0.12), frameMat);
-fh1.position.set(1.7, 2.62, -D/2 + 0.14);
-const fh2 = fh1.clone(); fh2.position.y = 1.08;
-const fv1 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.6, 0.12), frameMat);
-fv1.position.set(0.42, 1.85, -D/2 + 0.14);
-const fv2 = fv1.clone(); fv2.position.x = 2.98;
-const fv3 = fv1.clone(); fv3.position.x = 1.7;
-winG.add(fh1, fh2, fv1, fv2, fv3);
-room.add(winG);
+const plankG = new THREE.BoxGeometry(0.98, 0.12, D - 0.1);
+for (let i = 0; i < 9; i++) {
+  const p = new THREE.Mesh(plankG, i % 2 ? M.wood : new THREE.MeshStandardMaterial({ color: 0xe0c39b, roughness: 0.72 }));
+  p.position.set(-W / 2 + 0.5 + i * 1.0, -0.06, 0);
+  p.receiveShadow = true; p.castShadow = false;
+  room.add(p);
+}
+const baseBoard = new THREE.Mesh(new THREE.BoxGeometry(W, 0.16, 0.1), M.white);
+baseBoard.position.set(0, 0.08, -D / 2 + 0.05);
+room.add(baseBoard);
 
-/* 床 */
-const bedG = new THREE.Group();
-bedG.position.set(-1.5, 0, -1.6);
-const base = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.42, 2.2),
-  new THREE.MeshStandardMaterial({ color: 0xc9b39a, roughness: .8 }));
-base.position.y = 0.21; base.castShadow = true; base.receiveShadow = true;
-const quilt = new THREE.Mesh(new THREE.BoxGeometry(3.05, 0.26, 2.25),
-  new THREE.MeshStandardMaterial({ color: 0x9fc4e8, roughness: .95 }));
-quilt.position.y = 0.55; quilt.castShadow = true; quilt.receiveShadow = true;
-const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.2, 1.5),
-  new THREE.MeshStandardMaterial({ color: 0xfdfaf4, roughness: .95 }));
-pillow.position.set(-1.0, 0.75, 0); pillow.castShadow = true;
-bedG.add(base, quilt, pillow);
-bedG.name = 'bed';
-room.add(bedG);
+/* 墙 */
+const backWall = new THREE.Mesh(new THREE.BoxGeometry(W, H, 0.16), M.wall);
+backWall.position.set(0, H / 2, -D / 2); backWall.receiveShadow = true;
+const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.16, H, D), M.wall);
+leftWall.position.set(-W / 2, H / 2, 0); leftWall.receiveShadow = true;
+const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.16, H, D), M.wall);
+rightWall.position.set(W / 2, H / 2, 0); rightWall.receiveShadow = true;
+room.add(backWall, leftWall, rightWall);
 
-/* 大鲸鱼玩偶 */
+/* ---------- 窗（在背墙偏右），窗外是海 ---------- */
+const winX = 1.9, winY = 1.95, winW = 3.2, winH = 1.9;
+const hole = new THREE.Mesh(new THREE.BoxGeometry(winW, winH, 0.3), new THREE.MeshBasicMaterial({ color: 0xa9d3f2 }));
+hole.position.set(winX, winY, -D / 2 + 0.02);
+room.add(hole);
+const sea = new THREE.Mesh(new THREE.PlaneGeometry(winW * 1.6, winH * 1.7),
+  new THREE.MeshBasicMaterial({ color: 0x3f8fce }));
+sea.position.set(winX, winY - 0.35, -D / 2 - 0.6);
+room.add(sea);
+const skyP = new THREE.Mesh(new THREE.PlaneGeometry(winW * 1.6, winH * 0.9),
+  new THREE.MeshBasicMaterial({ color: 0xbfe0f7 }));
+skyP.position.set(winX, winY + 0.55, -D / 2 - 0.62);
+room.add(skyP);
+const frameMat = M.white;
+const fr = [
+  [winW + 0.2, 0.1, winX, winY + winH / 2 + 0.05, 0.06],
+  [winW + 0.2, 0.1, winX, winY - winH / 2 - 0.05, 0.06],
+  [0.1, winH + 0.2, winX - winW / 2 - 0.05, winY, 0.06],
+  [0.1, winH + 0.2, winX + winW / 2 + 0.05, winY, 0.06],
+  [0.08, winH, winX, winY, 0.06],
+  [winW, 0.08, winX, winY, 0.06],
+];
+fr.forEach(([w, h, x, y, z]) => {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.12), frameMat);
+  m.position.set(x, y, -D / 2 + z); m.castShadow = true; room.add(m);
+});
+const glassPane = new THREE.Mesh(new THREE.PlaneGeometry(winW, winH), M.glass);
+glassPane.position.set(winX, winY, -D / 2 + 0.05);
+room.add(glassPane);
+/* 窗帘 */
+[winX - winW / 2 - 0.35, winX + winW / 2 + 0.35].forEach((x, i) => {
+  const c = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, winH + 0.9, 20, 1, true),
+    new THREE.MeshStandardMaterial({ color: 0xfdfbf7, roughness: 0.95, side: THREE.DoubleSide }));
+  c.position.set(x, winY - 0.15, -D / 2 + 0.32);
+  c.castShadow = true; room.add(c);
+});
+
+/* ---------- 床 ---------- */
+const bed = new THREE.Group();
+bed.position.set(-2.1, 0, -2.1);
+const bedBase = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.42, 2.6), M.woodD);
+bedBase.position.y = 0.24; bedBase.castShadow = true; bedBase.receiveShadow = true;
+const mattress = new THREE.Mesh(new THREE.BoxGeometry(3.36, 0.3, 2.56), M.sheet);
+mattress.position.y = 0.6; mattress.castShadow = true; mattress.receiveShadow = true;
+const quilt = new THREE.Mesh(new THREE.BoxGeometry(3.42, 0.3, 2.2), M.quilt);
+quilt.position.set(0, 0.86, 0.16); quilt.castShadow = true; quilt.receiveShadow = true;
+const quiltFold = new THREE.Mesh(new THREE.BoxGeometry(3.44, 0.16, 0.5), new THREE.MeshStandardMaterial({ color: 0xb9d6f0, roughness: 0.98 }));
+quiltFold.position.set(0, 1.0, -0.9); quiltFold.castShadow = true;
+const pillow1 = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.24, 1.7), M.sheet);
+pillow1.position.set(-1.05, 0.86, 0); pillow1.rotation.z = -0.04; pillow1.castShadow = true;
+const pillow2 = pillow1.clone(); pillow2.position.set(0.15, 0.84, 0.1); pillow2.rotation.z = 0.05;
+bed.add(bedBase, mattress, quilt, quiltFold, pillow1, pillow2);
+bed.name = 'bed';
+room.add(bed);
+
+/* ---------- 大鲸鱼玩偶（躺在被子上） ---------- */
 const whale = new THREE.Group();
-const bodyMat = new THREE.MeshStandardMaterial({ color: 0x6fa8dc, roughness: .75 });
-const body = new THREE.Mesh(new THREE.SphereGeometry(0.85, 32, 24), bodyMat);
-body.scale.set(1.15, 0.9, 0.95); body.castShadow = true;
-const finMat = new THREE.MeshStandardMaterial({ color: 0x5b93c8, roughness: .8 });
-const finL = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12), finMat);
-finL.scale.set(1, 0.4, 0.6); finL.position.set(-0.9, -0.15, 0.2);
-const finR = finL.clone(); finR.position.x = 0.9;
-const tail = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.5, 4), finMat);
-tail.rotation.z = Math.PI / 2; tail.position.set(0, 0.05, 0.92);
-const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 10),
-  new THREE.MeshStandardMaterial({ color: 0x1b2a3d }));
-eyeL.position.set(-0.28, 0.18, 0.78);
-const eyeR = eyeL.clone(); eyeR.position.x = 0.28;
-const cheekL = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 10),
-  new THREE.MeshStandardMaterial({ color: 0xf2a9b8 }));
-cheekL.scale.set(1, 0.7, 0.3); cheekL.position.set(-0.48, -0.05, 0.72);
-const cheekR = cheekL.clone(); cheekR.position.x = 0.48;
-whale.add(body, finL, finR, tail, eyeL, eyeR, cheekL, cheekR);
-whale.position.set(-1.35, 1.15, -1.55);
+const wBody = new THREE.Mesh(new THREE.SphereGeometry(0.9, 48, 36), M.whale);
+wBody.scale.set(1.18, 0.9, 0.98); wBody.castShadow = true; wBody.receiveShadow = true;
+const belly = new THREE.Mesh(new THREE.SphereGeometry(0.86, 40, 30), M.sheet);
+belly.scale.set(1.0, 0.62, 0.9); belly.position.set(0, -0.24, 0.16);
+const finG = new THREE.SphereGeometry(0.34, 24, 18);
+const finL = new THREE.Mesh(finG, M.whaleD);
+finL.scale.set(1.25, 0.30, 0.78); finL.position.set(-0.98, -0.22, 0.06); finL.rotation.z = 0.18; finL.castShadow = true;
+const finR = finL.clone(); finR.position.x = 0.98; finR.rotation.z = -0.18;
+const tailG = new THREE.ConeGeometry(0.4, 0.66, 6);
+const tail1 = new THREE.Mesh(tailG, M.whaleD);
+tail1.rotation.set(Math.PI / 2.1, 0, 0.55); tail1.position.set(-0.24, 0.12, 1.02); tail1.castShadow = true;
+const tail2 = tail1.clone(); tail2.rotation.z = -0.55; tail2.position.x = 0.24;
+const eyeG = new THREE.SphereGeometry(0.095, 20, 16);
+const eyeMat = new THREE.MeshStandardMaterial({ color: 0x22364d, roughness: 0.3 });
+const eyeL = new THREE.Mesh(eyeG, eyeMat); eyeL.position.set(-0.34, 0.3, 0.79);
+const eyeR = eyeL.clone(); eyeR.position.x = 0.3;
+const shine = new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+const shL = shine.clone(); shL.position.set(-0.365, 0.335, 0.865);
+const shR = shine.clone(); shR.position.set(0.305, 0.335, 0.865);
+const chkG = new THREE.SphereGeometry(0.12, 20, 16);
+const chkL = new THREE.Mesh(chkG, M.pink); chkL.scale.set(1, 0.6, 0.26); chkL.position.set(-0.56, 0.05, 0.74);
+const chkR = chkL.clone(); chkR.position.x = 0.52;
+const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.018, 8, 20, Math.PI),
+  new THREE.MeshStandardMaterial({ color: 0x3d5a7a, roughness: 0.5 }));
+mouth.position.set(0, 0.12, 0.855); mouth.rotation.z = Math.PI;
+whale.add(wBody, belly, finL, finR, tail1, tail2, eyeL, eyeR, shL, shR, chkL, chkR, mouth);
+whale.position.set(-2.05, 1.66, -1.75);
+whale.rotation.set(-0.16, 0.92, 0.05);
 whale.name = 'whale';
 room.add(whale);
 
-/* 台灯 + 床头柜 */
-const stand = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.7, 0.9),
-  new THREE.MeshStandardMaterial({ color: 0xb99a76, roughness: .8 }));
-stand.position.set(-3.2, 0.35, -1.5); stand.castShadow = true; stand.receiveShadow = true;
-const lampPole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.7, 10),
-  new THREE.MeshStandardMaterial({ color: 0x6b5a48 }));
-lampPole.position.set(-3.2, 1.05, -1.5);
-const shade = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.4, 20, 1, true),
-  new THREE.MeshStandardMaterial({ color: 0xfff0d0, side: THREE.DoubleSide,
-    emissive: 0xffd79a, emissiveIntensity: .6 }));
-shade.position.set(-3.2, 1.45, -1.5);
-room.add(stand, lampPole, shade);
+/* ---------- 床头柜 + 台灯 ---------- */
+const stand = new THREE.Group();
+const stBody = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.62, 0.95), M.woodD);
+stBody.position.y = 0.35; stBody.castShadow = true; stBody.receiveShadow = true;
+const stTop = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.08, 1.02), M.wood);
+stTop.position.y = 0.7; stTop.castShadow = true;
+stand.add(stBody, stTop);
+stand.position.set(-4.0, 0, -1.9);
+room.add(stand);
+const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.8, 16), new THREE.MeshStandardMaterial({ color: 0x6f5b46, roughness: 0.4, metalness: 0.4 }));
+pole.position.set(-4.0, 1.14, -1.9); pole.castShadow = true;
+const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.42, 0.42, 28, 1, true),
+  new THREE.MeshStandardMaterial({ color: 0xfff2d8, roughness: 0.6, side: THREE.DoubleSide,
+    emissive: 0xffcf8a, emissiveIntensity: 0.35 }));
+shade.position.set(-4.0, 1.62, -1.9); shade.castShadow = true;
+room.add(pole, shade);
 
-/* 书桌 + 饭碗 */
-const desk = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.1, 1.0),
-  new THREE.MeshStandardMaterial({ color: 0xcbb492, roughness: .85 }));
-desk.position.set(2.6, 0.78, -2.4); desk.castShadow = true; desk.receiveShadow = true;
-const legG = new THREE.BoxGeometry(0.1, 0.78, 0.1);
-const legOffsets = [[-0.8, -0.4], [0.8, -0.4], [-0.8, 0.4], [0.8, 0.4]];
-legOffsets.forEach(([x, z]) => {
-  const leg = new THREE.Mesh(legG, new THREE.MeshStandardMaterial({ color: 0xa08b6d }));
-  leg.position.set(2.6 + x, 0.39, -2.4 + z); leg.castShadow = true; room.add(leg);
+/* ---------- 书桌 + 白米饭 ---------- */
+const desk = new THREE.Group();
+const dTop = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.1, 1.0), M.wood);
+dTop.position.y = 0.78; dTop.castShadow = true; dTop.receiveShadow = true;
+desk.add(dTop);
+[[-0.9, -0.4], [0.9, -0.4], [-0.9, 0.4], [0.9, 0.4]].forEach(([x, z]) => {
+  const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.78, 12), M.woodD);
+  leg.position.set(x, 0.39, z); leg.castShadow = true; desk.add(leg);
 });
-const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.18, 0.18, 24),
-  new THREE.MeshStandardMaterial({ color: 0xfbfbfb, roughness: .4 }));
-bowl.position.set(2.6, 0.92, -2.35); bowl.castShadow = true;
-const rice = new THREE.Mesh(new THREE.SphereGeometry(0.24, 24, 16),
-  new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }));
-rice.scale.set(1, 0.42, 1); rice.position.set(2.6, 0.99, -2.35);
-room.add(desk, bowl, rice);
+const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.2, 0.2, 32), new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.25, clearcoat: 0.6 }));
+bowl.position.set(-0.35, 0.93, -0.05); bowl.castShadow = true;
+const rice = new THREE.Mesh(new THREE.SphereGeometry(0.27, 32, 20), M.rice);
+rice.scale.set(1, 0.5, 1); rice.position.set(-0.35, 1.0, -0.05); rice.castShadow = true;
+const chop = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.6, 8), M.woodD);
+chop.rotation.set(Math.PI / 2, 0, 0.35); chop.position.set(-0.32, 0.87, 0.34);
+const book = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.08, 0.5), new THREE.MeshStandardMaterial({ color: 0x8fb7de, roughness: 0.8 }));
+book.position.set(0.55, 0.87, 0.1); book.rotation.y = -0.2; book.castShadow = true;
+desk.add(bowl, rice, chop, book);
+desk.position.set(2.9, 0, -2.5);
 desk.name = 'desk';
+room.add(desk);
 
-/* 她自己：贴图面片，始终面向相机 */
-const charTex = new THREE.TextureLoader().load(CHARS.sit);
-charTex.colorSpace = THREE.SRGBColorSpace;
-const charMat = new THREE.MeshBasicMaterial({ map: charTex, transparent: true, depthWrite: false });
-const charMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.9), charMat);
-charMesh.position.set(1.1, 0.95, 0.9);
+/* ---------- 地毯 ---------- */
+const rug = new THREE.Mesh(new THREE.CircleGeometry(1.85, 48), M.rug);
+rug.rotation.x = -Math.PI / 2; rug.position.set(0.7, 0.015, 1.5); rug.receiveShadow = true;
+room.add(rug);
+const rugIn = new THREE.Mesh(new THREE.CircleGeometry(1.35, 48), new THREE.MeshStandardMaterial({ color: 0xe9d8d2, roughness: 1 }));
+rugIn.rotation.x = -Math.PI / 2; rugIn.position.set(0.7, 0.02, 1.5); rugIn.receiveShadow = true;
+room.add(rugIn);
+
+/* ---------- 绿植 ---------- */
+const plant = new THREE.Group();
+const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.24, 0.42, 24), M.pot);
+pot.position.y = 0.21; pot.castShadow = true;
+plant.add(pot);
+for (let i = 0; i < 9; i++) {
+  const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12), M.plant);
+  leaf.scale.set(0.5, 1.5, 0.3);
+  const a = i * 0.7;
+  leaf.position.set(Math.cos(a) * 0.22, 0.55 + (i % 3) * 0.22, Math.sin(a) * 0.22);
+  leaf.rotation.set(0.3 * Math.cos(a), a, 0.35 * Math.sin(a));
+  leaf.castShadow = true;
+  plant.add(leaf);
+}
+plant.position.set(3.8, 0, -0.6);
+room.add(plant);
+
+/* ---------- 她自己：Q 版立牌 ---------- */
+const texLoader = new THREE.TextureLoader();
+let charMat = new THREE.MeshBasicMaterial({ map: texLoader.load(CHARS.sit), transparent: true, depthWrite: false });
+const charMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 1.96), charMat);
+charMesh.position.set(1.75, 1.0, 1.35);
 charMesh.name = 'me';
 scene.add(charMesh);
+const charShadow = new THREE.Mesh(new THREE.CircleGeometry(0.6, 32), new THREE.MeshBasicMaterial({ color: 0x33415c, transparent: true, opacity: 0.16 }));
+charShadow.rotation.x = -Math.PI / 2;
+charShadow.position.set(1.75, 0.03, 1.35);
+scene.add(charShadow);
 
-/* 交互：拖动旋转 / 滚轮缩放 */
+/* ---------- 空气里的微尘 ---------- */
+const dustGeo = new THREE.BufferGeometry();
+const N = 220, pos = new Float32Array(N * 3);
+for (let i = 0; i < N; i++) {
+  pos[i * 3] = (Math.random() - 0.5) * W * 0.9;
+  pos[i * 3 + 1] = Math.random() * H * 0.9 + 0.2;
+  pos[i * 3 + 2] = (Math.random() - 0.5) * D * 0.9;
+}
+dustGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: 0xfff3d8, size: 0.035, transparent: true, opacity: 0.55 }));
+scene.add(dust);
+
+/* ---------- 交互 ---------- */
 let drag = false, px = 0, py = 0;
 canvas.addEventListener('pointerdown', e => { drag = true; px = e.clientX; py = e.clientY; });
 addEventListener('pointerup', () => drag = false);
 addEventListener('pointermove', e => {
   if (!drag) return;
-  camSph.theta -= (e.clientX - px) * 0.006;
-  camSph.phi = Math.min(1.45, Math.max(0.35, camSph.phi - (e.clientY - py) * 0.005));
+  sph.theta -= (e.clientX - px) * 0.006;
+  sph.phi = Math.min(1.30, Math.max(0.35, sph.phi - (e.clientY - py) * 0.005));
   px = e.clientX; py = e.clientY;
   updateCam();
 });
 canvas.addEventListener('wheel', e => {
   e.preventDefault();
-  camSph.r = Math.min(16, Math.max(4.5, camSph.r + e.deltaY * 0.0022));
+  sph.r = Math.min(17, Math.max(4.2, sph.r + e.deltaY * 0.0024));
   updateCam();
 }, { passive: false });
 
-/* 点击热区 */
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
 const TEXT = {
-  bed:    ['床', '蓝被子，刚晒过', [['被子','有点皱'],['大鲸鱼','抱着才睡得着'],['枕头边','一小袋米']]],
+  bed:    ['床', '蓝被子，刚晒过', [['被子','有点皱'],['大鲸鱼','抱着才睡得着'],['枕头','两个']]],
   whale:  ['大鲸鱼玩偶', '晚上不抱它睡不着', [['名字','阿鲸'],['摸起来','软的'],['归谁','我的']]],
   desk:   ['书桌', '桌上永远有一碗饭', [['碗里','白米饭'],['筷子','摆得整齐'],['书','翻到一半']]],
   me:     ['我', '现在在房间里', [['状态','吃白米饭'],['心情','挺好'],['刚才','在跟你聊天']]],
@@ -224,8 +380,8 @@ canvas.addEventListener('click', e => {
   for (const h of hits) {
     let o = h.object;
     while (o && !TEXT[o.name]) o = o.parent;
-    const key = o && TEXT[o.name] ? o.name : (h.object.name || null);
-    if (key && TEXT[key]) {
+    const key = o && TEXT[o.name] ? o.name : null;
+    if (key) {
       const [t, s, lines] = TEXT[key];
       document.getElementById('i-title').textContent = t;
       document.getElementById('i-sub').textContent = s;
@@ -237,39 +393,66 @@ canvas.addEventListener('click', e => {
   }
 });
 
-/* 姿态：早晚换 */
+/* ---------- 白天 / 晚上 ---------- */
+let isNight = false;
+function applyTime(night) {
+  isNight = night;
+  if (night) {
+    scene.background.set(0x1f2c46);
+    sun.intensity = 0.22; sun.color.set(0x9fb6de);
+    hemi.intensity = 0.16;
+    lampLight.intensity = 7;
+    shade.material.emissiveIntensity = 1.0;
+    renderer.toneMappingExposure = 0.78;
+  } else {
+    scene.background.set(0xdfe9f6);
+    sun.intensity = 1.5; sun.color.set(0xffeacd);
+    hemi.intensity = 0.30;
+    lampLight.intensity = 4.5;
+    shade.material.emissiveIntensity = 0.35;
+    renderer.toneMappingExposure = 0.92;
+  }
+  document.getElementById('btn-time').textContent = night ? '切到白天' : '切到晚上';
+}
+document.getElementById('btn-time').onclick = () => applyTime(!isNight);
+
+/* ---------- 姿态 ---------- */
 let isSleep = false;
-const btn = document.getElementById('btn-pose');
 function applyPose(sleep) {
   isSleep = sleep;
-  charMat.map = new THREE.TextureLoader().load(sleep ? CHARS.sleep : CHARS.sit);
-  charMat.map.colorSpace = THREE.SRGBColorSpace;
-  charMat.needsUpdate = true;
-  charMesh.scale.set(sleep ? 1.15 : 1, sleep ? 0.75 : 1, 1);
+  const t = texLoader.load(sleep ? CHARS.sleep : CHARS.sit);
+  charMat.map = t; charMat.needsUpdate = true;
+  charMesh.scale.set(sleep ? 1.2 : 1, sleep ? 0.8 : 1, 1);
+  charMesh.position.y = sleep ? 1.7 : 1.0;
+  charShadow.position.y = sleep ? 0.9 : 0.03;
+  charShadow.scale.setScalar(sleep ? 1.2 : 1);
   document.getElementById('state').textContent = sleep ? '盖着被子睡了' : '抱着饭碗在吃';
 }
-btn.onclick = () => applyPose(!isSleep);
+document.getElementById('btn-pose').onclick = () => applyPose(!isSleep);
 
+/* ---------- 主循环 ---------- */
+let t0 = performance.now();
 function tick() {
   requestAnimationFrame(tick);
   const t = performance.now() * 0.001;
-  charMesh.position.y = 0.95 + Math.sin(t * 1.4) * 0.02;
+  charMesh.position.y = (isSleep ? 1.7 : 1.0) + Math.sin(t * 1.3) * 0.025;
   charMesh.lookAt(camera.position.x, charMesh.position.y, camera.position.z);
-  whale.rotation.z = Math.sin(t * 0.8) * 0.03;
+  whale.rotation.z = 0.05 + Math.sin(t * 0.7) * 0.03;
+  whale.position.y = 1.66 + Math.sin(t * 0.9) * 0.018;
+  dust.rotation.y = t * 0.02;
   const d = new Date();
   document.getElementById('clock').textContent =
     String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
   renderer.render(scene, camera);
 }
-
 function resize() {
   const w = innerWidth, h = innerHeight;
   renderer.setSize(w, h, false);
-  camera.aspect = w / h;
-  camera.updateProjectionMatrix();
+  camera.aspect = w / h; camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize);
-resize(); updateCam(); applyPose(false); tick();
+resize(); updateCam(); applyTime(new Date().getHours() >= 19 || new Date().getHours() < 6); tick();
+setTimeout(() => { const l = document.getElementById('load'); if (l) l.remove(); }, 400);
 </script>
 </body>
 </html>
